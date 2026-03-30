@@ -1,0 +1,57 @@
+name: 'PolyCLI Translate'
+description: 'Translate locale files using PolyCLI'
+author: 'PolyCLI'
+
+branding:
+  icon: 'globe'
+  color: 'blue'
+
+inputs:
+  api-key:
+    description: 'PolyCLI API key (use secrets.POLYCLI_API_KEY)'
+    required: true
+  working-directory:
+    description: 'Directory containing buildtranslator.json'
+    required: false
+    default: '.'
+  review:
+    description: 'Enable AI reviewer (3x credit cost)'
+    required: false
+    default: 'false'
+  auto-commit:
+    description: 'Commit and push translated files after the run'
+    required: false
+    default: 'false'
+  commit-message:
+    description: 'Git commit message (only used when auto-commit is true)'
+    required: false
+    default: 'chore: update translations'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install PolyCLI
+      shell: bash
+      run: npm install -g @polycli/cli
+
+    - name: Run translations
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        POLYCLI_API_KEY: ${{ inputs.api-key }}
+      run: polycli run ${{ inputs.review == 'true' && '--review' || '' }}
+
+    - name: Commit translated files
+      if: inputs.auto-commit == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git add .
+        git diff --staged --quiet || git commit -m "${{ inputs.commit-message }}"
+        git push
